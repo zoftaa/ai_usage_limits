@@ -242,6 +242,22 @@ void main() {
     });
   });
 
+  test('a third run still sees the count of the first', () async {
+    final saving = Completer<void>();
+    const allowance = Allowance.daily(1);
+    final first = run(allowance, save: (_) => saving.future);
+    await pumpEventQueue();
+    final second = run(allowance);
+    await pumpEventQueue();
+    final third = run(allowance);
+    await pumpEventQueue();
+    saving.complete();
+    expect(await first, isA<UsageDelivered<String>>());
+    expect(await second, isA<UsageCancelled<String>>());
+    expect(await third, isA<UsageLimitReached<String>>());
+    expect(await used(allowance), 1);
+  });
+
   group('periods', () {
     test('a daily allowance resets on the next day only', () async {
       const allowance = Allowance.daily(1);

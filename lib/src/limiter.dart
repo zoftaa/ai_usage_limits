@@ -65,8 +65,9 @@ class UsageLimiter {
   /// same [user] and [feature] all leave the counter alone.
   ///
   /// Starting a run retires the one before it. The older call returns
-  /// [UsageCancelled] at once, and its late answer is neither saved nor counted.
-  /// Once [save] has started, the run finishes.
+  /// [UsageCancelled] without waiting for its answer, which is neither saved nor
+  /// counted. Once [save] has started, the run finishes, and a newer run waits
+  /// for its count.
   Future<UsageOutcome<T>> guard<T>({
     required String user,
     required String feature,
@@ -82,8 +83,9 @@ class UsageLimiter {
     earlier?.retire();
 
     try {
-      // A run that is already saving will count, so wait for its number.
-      if (earlier != null && earlier.isCommitted) await earlier.done;
+      // A run that is already saving will count, so wait for its number. A
+      // retired run ends at once, unless it is waiting for such a run itself.
+      await earlier?.done;
       if (run.isRetired) return UsageCancelled<T>();
       final before = await status(
         user: user,
